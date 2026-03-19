@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>病棟経営BEPシミュレーター</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --primary: #2c3e50; --accent: #e74c3c; --success: #27ae60; }
+        body { font-family: sans-serif; background: #f4f7f6; margin: 0; padding: 20px; color: var(--primary); }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); max-width: 600px; margin: auto; }
+        h1 { font-size: 1.2rem; text-align: center; border-bottom: 2px solid var(--primary); padding-bottom: 10px; }
+        .input-group { margin-bottom: 15px; }
+        label { display: block; font-size: 0.9rem; font-weight: bold; margin-bottom: 5px; }
+        input[type="range"] { width: 100%; margin: 10px 0; }
+        input[type="number"] { width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+        .result-box { background: var(--primary); color: white; padding: 15px; border-radius: 8px; margin-top: 20px; text-align: center; }
+        .result-val { font-size: 1.5rem; font-weight: bold; color: #f1c40f; }
+        canvas { margin-top: 20px; }
+        .info { font-size: 0.8rem; color: #666; margin-top: 10px; line-height: 1.4; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h1>病棟経営損益分岐点 (BEP)</h1>
+    
+    <div class="input-group">
+        <label>① 病床数 (床): <span id="val-beds">50</span></label>
+        <input type="range" id="input-beds" min="10" max="100" value="50" oninput="calculate()">
+    </div>
+
+    <div class="input-group">
+        <label>② 平均入院単価 (円/日):</label>
+        <input type="number" id="input-price" value="45000" step="1000" oninput="calculate()">
+    </div>
+
+    <div class="input-group">
+        <label>③ 月間固定費 (人件費+維持費) (万円):</label>
+        <input type="number" id="input-fixed" value="4500" step="100" oninput="calculate()">
+        <p class="info">※看護師・医師の給与、光熱費、リース料など</p>
+    </div>
+
+    <div class="result-box">
+        <div>損益分岐点 稼働率</div>
+        <div class="result-val" id="res-bep-rate">0.0 %</div>
+        <div style="font-size: 0.9rem; margin-top: 5px;">
+            必要入院患者数: <span id="res-bep-patients">0</span> 名/日
+        </div>
+    </div>
+
+    <canvas id="bepChart"></canvas>
+
+    <div class="info">
+        <strong>【悠の視点】</strong><br>
+        「安全のための増員」を求める際、この数値を元に「稼働率をあと○%上げれば人件費を捻出できる」という具体的な経営提案が可能になります。
+    </div>
+</div>
+
+<script>
+    let myChart;
+
+    function calculate() {
+        const beds = parseFloat(document.getElementById('input-beds').value);
+        const price = parseFloat(document.getElementById('input-price').value);
+        const fixedCost = parseFloat(document.getElementById('input-fixed').value) * 10000; // 万円を円に
+        
+        document.getElementById('val-beds').innerText = beds;
+
+        // 変動費率を15%と仮定 (材料・食費など)
+        const variableCostRate = 0.15;
+        const unitProfit = price * (1 - variableCostRate);
+
+        // 損益分岐点患者数 (月間) / 30日
+        const bepPatientsPerDay = (fixedCost / unitProfit) / 30;
+        const bepRate = (bepPatientsPerDay / beds) * 100;
+
+        document.getElementById('res-bep-rate').innerText = bepRate.toFixed(1) + " %";
+        document.getElementById('res-bep-patients').innerText = bepPatientsPerDay.toFixed(1);
+
+        updateChart(beds, price, fixedCost, unitProfit);
+    }
+
+    function updateChart(beds, price, fixedCost, unitProfit) {
+        const ctx = document.getElementById('bepChart').getContext('2d');
+        const labels = [0, 20, 40, 60, 80, 100]; // 稼働率%
+        const revenueData = labels.map(r => (beds * (r/100) * price * 30) / 10000); // 万円
+        const costData = labels.map(r => (fixedCost + (beds * (r/100) * (price * 0.15) * 30)) / 10000); // 万円
+
+        if (myChart) myChart.destroy();
+
+        myChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels.map(l => l + "%"),
+                datasets: [
+                    { label: '収益', data: revenueData, borderColor: '#27ae60', fill: false },
+                    { label: '総費用', data: costData, borderColor: '#e74c3c', fill: false }
+                ]
+            },
+            options: {
+                responsive: true,
+                scales: { y: { title: { display: true, text: '金額 (万円)' } } }
+            }
+        });
+    }
+
+    calculate();
+</script>
+</body>
+</html>
